@@ -1,0 +1,9 @@
+flask
+tensorflow
+numpy
+pillow
+customtkinter
+packaging
+opencv-python
+requests
+geopy

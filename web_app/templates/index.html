@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Eye Disease Prediction AI</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <!-- Font Awesome for icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+</head>
+
+<body>
+    <div class="container">
+        <div class="glass-card">
+            <div class="header">
+                <div style="position: absolute; top: 20px; right: 20px; display: flex; gap: 15px; align-items: center;">
+                    <a href="{{ url_for('nearby_doctors') }}"
+                        style="color: #00ff88; text-decoration: none; font-size: 0.9rem; border: 1px solid #00ff88; padding: 5px 15px; border-radius: 20px; transition: all 0.3s ease;">
+                        <i class="fas fa-map-marker-alt"></i> Nearby Doctors
+                    </a>
+                    <a href="#" id="info-nav-btn"
+                        style="color: var(--secondary-color); text-decoration: none; font-size: 0.9rem; border: 1px solid var(--secondary-color); padding: 5px 15px; border-radius: 20px; transition: all 0.3s ease;">
+                        <i class="fas fa-book-medical"></i> Disease Info
+                    </a>
+                    <a href="{{ url_for('profile') }}" id="profile-icon"
+                        style="color: white; text-decoration: none; font-size: 1.5rem; width: 40px; height: 40px; border-radius: 50%; border: 2px solid var(--secondary-color); display: flex; align-items: center; justify-content: center; overflow: hidden; background: var(--glass-card);">
+                        {% if profile_pic %}
+                        <img src="{{ url_for('static', filename='uploads/profile_pics/' + profile_pic) }}" alt="Profile"
+                            style="width: 100%; height: 100%; object-fit: cover;">
+                        {% else %}
+                        <i class="fas fa-user"></i>
+                        {% endif %}
+                    </a>
+                    <a href="{{ url_for('logout') }}"
+                        style="color: var(--text-muted); text-decoration: none; font-size: 0.9rem; border: 1px solid var(--glass-highlight); padding: 5px 15px; border-radius: 20px; transition: all 0.3s ease;">
+                        <i class="fas fa-sign-out-alt"></i> Logout
+                    </a>
+                </div>
+                <i class="fas fa-eye" style="font-size: 3rem; color: #00d2ff; margin-bottom: 20px;"></i>
+                <h1>VisionGuard AI</h1>
+                <p>Welcome, <span style="color: var(--secondary-color); font-weight: 600;">{{ username }}</span></p>
+            </div>
+
+            <div class="upload-area" id="drop-zone">
+                <div class="icon-container">
+                    <i class="fas fa-cloud-upload-alt upload-icon"></i>
+                </div>
+                <div class="upload-text">Drag & Drop Image Here</div>
+                <div class="upload-hint">or click to browse local files</div>
+                <button type="button" class="btn secondary-btn" id="camera-btn">
+                    <i class="fas fa-camera"></i> Use Camera
+                </button>
+                <input type="file" id="file-input" accept="image/*">
+            </div>
+            <div class="camera-container" id="camera-container">
+                <video id="camera-video"></video>
+                <div class="camera-controls">
+                    <button class="btn capture-btn" id="capture-btn">Capture</button>
+                    <button class="btn close-btn" id="close-camera-btn">Close</button>
+                </div>
+                <canvas id="camera-canvas" style="display: none;"></canvas>
+            </div>
+            <div class="preview-container" id="preview-container">
+                <img src="" alt="Preview" class="preview-image" id="preview-image">
+                <br>
+                <button class="btn" id="predict-btn">Analyze Image</button>
+            </div>
+            <div class="loading" id="loading">
+                <div class="spinner"></div>
+                <p style="margin-top: 10px; color: rgba(255,255,255,0.7);">Analyzing retina scan...</p>
+            </div>
+            <div class="result-container" id="result-container">
+                <div class="result-card">
+                    <div class="diagnosis-label">Diagnosis Result</div>
+                    <div class="diagnosis-value" id="result-class">Normal</div>
+                    <div class="confidence-bar-bg">
+                        <div class="confidence-bar-fill" id="confidence-bar"></div>
+                    </div>
+                    <div class="confidence-text">Confidence: <span id="confidence-value">0%</span></div>
+                    <!-- Diagnosis Info Section -->
+                    <div id="diagnosis-info" class="diagnosis-info"
+                        style="margin-top: 20px; font-size: 0.95rem; color: var(--text-muted); line-height: 1.5; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 15px;">
+                        <!-- Content will be injected by JS -->
+                    </div>
+                </div>
+                <button class="btn" onclick="resetApp()"
+                    style="background: rgba(255,255,255,0.1); margin-top: 20px;">Analyze Another</button>
+            </div>
+
+            <!-- Disease Information Center (Hidden by Default) -->
+            <div id="info-center" class="info-center"
+                style="display: none; text-align: left; margin-top: 30px; animation: slideUp 0.5s ease;">
+                <h2
+                    style="color: var(--secondary-color); margin-bottom: 30px; text-align: center; border-bottom: 1px solid var(--glass-highlight); padding-bottom: 15px;">
+                    <i class="fas fa-book-medical"></i> Clinical Disease Profiles
+                </h2>
+                <div id="disease-cards-container" class="disease-cards-grid">
+                    <!-- Cards will be injected by JS -->
+                </div>
+                <button class="btn secondary-btn" id="close-info-btn"
+                    style="width: 100%; margin-top: 30px; background: rgba(255,255,255,0.05);">
+                    <i class="fas fa-arrow-left"></i> Back to Analysis
+                </button>
+            </div>
+
+            <!-- Recent Scans Section -->
+            <div class="recent-scans-container" id="recent-scans-container">
+                <h3 style="margin-bottom: 20px; color: var(--text-main); font-weight: 600;">Recent Scans (Persistent)
+                </h3>
+                <div id="scans-list" class="scans-list">
+                    {% if reports %}
+                    {% for scan in reports %}
+                    <div class="scan-item">
+                        <div class="scan-icon {{ 'normal' if 'Normal' in scan.disease else 'warning' }}">
+                            <i
+                                class="fas {{ 'fa-check' if 'Normal' in scan.disease else 'fa-exclamation-triangle' }}"></i>
+                        </div>
+                        <div class="scan-details">
+                            <div class="scan-title">{{ scan.disease }}</div>
+                            <div class="scan-date">{{ scan.timestamp }}</div>
+                        </div>
+                        <div class="scan-confidence">{{ scan.confidence }}</div>
+                    </div>
+                    {% endfor %}
+                    {% else %}
+                    <div style="text-align: center; color: var(--text-muted); padding: 20px;">No recent scans</div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+    <script src="{{ url_for('static', filename='js/script.js') }}"></script>
+</body>
+
+</html>

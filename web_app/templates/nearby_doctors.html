@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nearby Doctors - VisionGuard AI</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        .map-container {
+            width: 100%;
+            height: 400px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 15px;
+            border: 1px solid var(--glass-border);
+            margin-bottom: 30px;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .map-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: rgba(10, 10, 20, 0.6);
+            backdrop-filter: blur(2px);
+            z-index: 10;
+        }
+
+        .doctors-list {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+            text-align: left;
+        }
+
+        .doctor-card {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid var(--glass-border);
+            border-radius: 15px;
+            padding: 20px;
+            display: flex;
+            gap: 15px;
+            transition: all 0.3s ease;
+        }
+
+        .doctor-card:hover {
+            transform: translateY(-5px);
+            border-color: var(--secondary-color);
+            background: rgba(255, 255, 255, 0.07);
+        }
+
+        .doctor-img {
+            width: 80px;
+            height: 80px;
+            border-radius: 12px;
+            background: var(--glass-card);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2rem;
+            color: var(--secondary-color);
+        }
+
+        .doctor-info h3 {
+            margin: 0 0 5px 0;
+            color: white;
+            font-size: 1.1rem;
+        }
+
+        .doctor-info p {
+            margin: 0;
+            font-size: 0.9rem;
+            color: var(--text-muted);
+        }
+
+        .tag {
+            display: inline-block;
+            padding: 3px 8px;
+            border-radius: 5px;
+            font-size: 0.75rem;
+            background: rgba(0, 242, 254, 0.1);
+            color: var(--secondary-color);
+            margin-top: 10px;
+        }
+
+        .location-status {
+            margin-bottom: 20px;
+            font-size: 0.9rem;
+            color: var(--secondary-color);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        #location-msg {
+            cursor: pointer;
+            text-decoration: underline;
+        }
+
+        iframe {
+            width: 100%;
+            height: 100%;
+            border: none;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <div class="glass-card" style="max-width: 1000px; width: 95%;">
+            <div style="position: absolute; top: 20px; left: 20px;">
+                <a href="{{ url_for('home') }}" style="color: var(--text-muted); text-decoration: none;">
+                    <i class="fas fa-arrow-left"></i> Back
+                </a>
+            </div>
+
+            <div class="header">
+                <i class="fas fa-user-md" style="font-size: 3rem; color: #00d2ff; margin-bottom: 20px;"></i>
+                <h1>Nearby Ophthalmologists</h1>
+                <p>Find specialized eye care experts in your vicinity</p>
+            </div>
+
+            <div class="location-status">
+                <i class="fas fa-map-marker-alt"></i>
+                <span id="location-text">Detecting your location...</span>
+                <span id="location-msg" onclick="getLocation()" style="display: none;">Retrying...</span>
+            </div>
+
+            <div class="map-container" id="map-container">
+                <div id="map-overlay" class="map-overlay">
+                    <div style="text-align: center;">
+                        <div class="spinner"></div>
+                        <p style="margin-top: 15px; color: white;">Initializing secure map data...</p>
+                    </div>
+                </div>
+                <iframe id="map-iframe" src=""></iframe>
+            </div>
+
+            <div class="doctors-list" id="doctors-list">
+                <!-- Fallback content if location fails or is loading -->
+                <div style="grid-column: 1 / -1; text-align: center; color: var(--text-muted); padding: 40px;">
+                    Searching for nearby specialists...
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const MOCK_DOCTORS = [
+            { name: "Dr. Sarah Chen", specialty: "Retina Specialist", distance: "0.8 km", rating: "4.9", address: "123 Vision Blvd, Medical District" },
+            { name: "Dr. James Wilson", specialty: "Glaucoma Expert", distance: "1.5 km", rating: "4.8", address: "45 Care Heights, Suite 204" },
+            { name: "Dr. Elena Rodriguez", specialty: "Cataract Surgeon", distance: "2.1 km", rating: "5.0", address: "89 Ophthalmic Way" },
+            { name: "Dr. Arshdeep Singh", specialty: "Pediatric Ophthalmologist", distance: "3.2 km", rating: "4.7", address: "Kids Eye Clinic, Green Park" },
+            { name: "Dr. Michael Zhang", specialty: "Corneal Specialist", distance: "4.0 km", rating: "4.9", address: "City Hospital, Eye Wing" }
+        ];
+
+        function getLocation() {
+            document.getElementById('location-text').innerText = "Detecting your location...";
+            document.getElementById('location-msg').style.display = 'none';
+
+            if (navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition(showPosition, showError);
+            } else {
+                document.getElementById('location-text').innerText = "Geolocation is not supported by this browser.";
+                showMockData();
+            }
+        }
+
+        function showPosition(position) {
+            const lat = position.coords.latitude;
+            const lon = position.coords.longitude;
+            document.getElementById('location-text').innerText = `Location detected: ${lat.toFixed(4)}, ${lon.toFixed(4)}`;
+
+            // Update map
+            const mapIframe = document.getElementById('map-iframe');
+            mapIframe.src = `https://www.openstreetmap.org/export/embed.html?bbox=${lon - 0.01},${lat - 0.01},${lon + 0.01},${lat + 0.01}&layer=mapnik&marker=${lat},${lon}`;
+
+            setTimeout(() => {
+                document.getElementById('map-overlay').style.display = 'none';
+                displayDoctors();
+            }, 1000);
+        }
+
+        function showError(error) {
+            let msg = "Location access denied.";
+            switch (error.code) {
+                case error.PERMISSION_DENIED:
+                    msg = "User denied the request for Geolocation.";
+                    break;
+                case error.POSITION_UNAVAILABLE:
+                    msg = "Location information is unavailable.";
+                    break;
+                case error.TIMEOUT:
+                    msg = "The request to get user location timed out.";
+                    break;
+            }
+            document.getElementById('location-text').innerText = msg;
+            document.getElementById('location-msg').style.display = 'inline';
+            showMockData();
+        }
+
+        function showMockData() {
+            // Default center if location fails
+            const lat = 28.6139; // Delhi
+            const lon = 77.2090;
+            const mapIframe = document.getElementById('map-iframe');
+            mapIframe.src = `https://www.openstreetmap.org/export/embed.html?bbox=${lon - 0.05},${lat - 0.05},${lon + 0.05},${lat + 0.05}&layer=mapnik&marker=${lat},${lon}`;
+
+            setTimeout(() => {
+                document.getElementById('map-overlay').style.display = 'none';
+                displayDoctors();
+            }, 1000);
+        }
+
+        function displayDoctors() {
+            const list = document.getElementById('doctors-list');
+            list.innerHTML = '';
+
+            MOCK_DOCTORS.forEach(doc => {
+                const card = document.createElement('div');
+                card.className = 'doctor-card';
+                card.innerHTML = `
+                    <div class="doctor-img">
+                        <i class="fas fa-user-md"></i>
+                    </div>
+                    <div class="doctor-info">
+                        <h3>${doc.name}</h3>
+                        <p>${doc.specialty}</p>
+                        <p style="font-size: 0.8rem; margin-top: 5px;"><i class="fas fa-map-marker-alt"></i> ${doc.address}</p>
+                        <div style="display: flex; align-items: center; gap: 10px; margin-top: 8px;">
+                            <span style="color: #ff9f43;"><i class="fas fa-star"></i> ${doc.rating}</span>
+                            <span style="color: var(--text-muted); font-size: 0.8rem;">• ${doc.distance} away</span>
+                        </div>
+                        <span class="tag">Next available: Tomorrow</span>
+                        <button class="btn" style="padding: 8px 15px; font-size: 0.8rem; margin-top: 15px; height: auto;">Contact Expert</button>
+                    </div>
+                `;
+                list.appendChild(card);
+            });
+        }
+
+        // Run on load
+        window.onload = getLocation;
+    </script>
+</body>
+
+</html>

@@ -1,0 +1,6 @@
+Loading model...
+Model loaded successfully from c:\Users\DELL\OneDrive\Music\Documents\New_model\dataset\best_model_checkpoint.h5
+Input shape: (None, 300, 300, 3)
+Output shape: (None, 3)
+ * Serving Flask app 'app'
+ * Debug mode: on
